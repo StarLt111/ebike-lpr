@@ -1,67 +1,66 @@
-```md
-# 电动车车牌识别程序
+简体中文 | [English](README.md)
 
+# Electric Scooter License Plate Recognition
 
-!https://img.shields.io/badge/Python-3.x-blue
-!https://img.shields.io/badge/OpenCV-4.x-green
-!https://img.shields.io/badge/OCR-PaddleOCR-orange
+![Python](https://img.shields.io/badge/Python-3.x-blue)
+![OpenCV](https://img.shields.io/badge/OpenCV-4.x-green)
+![OCR](https://img.shields.io/badge/OCR-PaddleOCR-orange)
 
-基于 **OpenCV + PaddleOCR** 的电动车车牌自动识别系统，覆盖"图像预处理 → 车牌定位 → 透视矫正 → OCR"完整链路，在轻微雨 / 雪 / 雾干扰下仍可稳定提取车牌号。
-
----
-
-## 📑 目录
-
-- #项目概述
-- #系统架构
-- #项目结构
-- #快速开始
-- #参数说明
-- #技术细节
-- #输出说明
-- #依赖环境
-- #注意事项
-- #示例结果
-- #后续改进
-- #参考文献
+An automatic license-plate recognition system for electric scooters built on **OpenCV + PaddleOCR**, covering the full pipeline of "image preprocessing → plate localization → perspective correction → OCR". It extracts plate numbers reliably even under light rain / snow / fog interference.
 
 ---
 
-## 项目概述
+## Overview
 
-| 环节 | 做什么 |
+| Stage | What it does |
 |---|---|
-| 图像预处理 | 去噪、灰度化、自适应二值化、形态学操作 |
-| 车牌定位 | Canny 边缘 + 轮廓筛选（宽高比 / 面积） |
-| 图像矫正 | 透视变换，输出 1400×900 |
-| 字符识别 | PaddleOCR（`lang='en'`，带方向检测） |
+| Image preprocessing | Denoising, grayscale conversion, adaptive binarization, morphological operations |
+| Plate localization | Canny edges + contour filtering (aspect ratio / area) |
+| Image correction | Perspective transform, fixed 1400×900 output |
+| Character recognition | PaddleOCR (`lang='en'`, with orientation detection) |
 
-技术栈：**Python · OpenCV · NumPy · PaddleOCR**
+Tech stack: **Python · OpenCV · NumPy · PaddleOCR**
 
 ---
 
-## 系统架构
+## System Architecture
 
-### 核心类：`ImagePreprocessor`
+### Core class: `ImagePreprocessor`
 
-| 方法 | 职责 |
+| Method | Responsibility |
 |---|---|
-| `denoise_image()` | 四选一去噪（gaussian / median / bilateral / nlmeans） |
+| `denoise_image()` | One-of-four denoising (gaussian / median / bilateral / nlmeans) |
 | `gray_converter()` | BGR → Gray |
-| `binarize_image()` | 自适应阈值二值化 |
-| `morph_image()` | 开 / 闭运算，核大小可调 |
-| `locate_license_plate()` | 返回车牌 ROI + 四点 box |
-| `perspective_transformation()` | 透视矫正 |
-| `recognize_with_paddleocr()` | OCR 识别 + 结果过滤 |
+| `binarize_image()` | Adaptive-threshold binarization |
+| `morph_image()` | Open / close operations, adjustable kernel size |
+| `locate_license_plate()` | Returns plate ROI + four-point box |
+| `perspective_transformation()` | Perspective correction |
+| `recognize_with_paddleocr()` | OCR recognition + result filtering |
+
+### Main pipeline (Mermaid)
+
+```mermaid
+flowchart LR
+    A[Input image] --> B[Denoise]
+    B --> C[Grayscale]
+    C --> D[Adaptive binarization]
+    D --> E[Morphology]
+    E --> F[Plate localization]
+    F --> G[Perspective correction]
+    G --> H[PaddleOCR]
+    H --> I[Plate number + confidence]
+```
+
+> 💡 The original pseudocode (LaTeX `algorithmic`) has been converted into the flowchart above; see `report.tex` for the original.
 
 ---
 
-## 项目结构
+## Project Structure
 
 ```text
 .
-├── main.py                 # 主流程入口
-├── output/                 # 各阶段中间结果（自动生成）
+├── main.py                 # Main pipeline entry
+├── output/                 # Intermediate results per stage (auto-generated)
 │   ├── denoise_*.jpg
 │   ├── gray_*.jpg
 │   ├── binarize_*.jpg
@@ -73,124 +72,106 @@
 
 ---
 
-### 主流程（Mermaid）
+## Parameter Guide
 
-```mermaid
-flowchart LR
-    A[输入原图] --> B[去噪]
-    B --> C[灰度化]
-    C --> D[自适应二值化]
-    D --> E[形态学操作]
-    E --> F[车牌定位]
-    F --> G[透视矫正]
-    G --> H[PaddleOCR]
-    H --> I[输出车牌号 + 置信度]
-```
+### Choosing a denoising method
 
-> 💡 伪代码原稿（LaTeX `algorithmic`）已转为上图流程；如需对照原稿见 `report.tex`。
-
----
-
-## 参数说明
-
-### 去噪方法怎么选？
-
-| 方法 | 适用场景 | 代价 |
+| Method | Best for | Cost |
 |---|---|---|
-| `gaussian` | 一般高斯噪声 | 边缘略糊 |
-| `median` | 椒盐噪声 | —— |
-| `bilateral` | **默认推荐**，保边缘 | 稍慢 |
-| `nlmeans` | 强噪声、追求质量 | 最慢 |
+| `gaussian` | General Gaussian noise | Slightly blurs edges |
+| `median` | Salt-and-pepper noise | — |
+| `bilateral` | **Default recommendation**, edge-preserving | Slower |
+| `nlmeans` | Heavy noise, quality-first | Slowest |
 
-### 形态学核 `size`
+### Morphological kernel `size`
 
-- 偏小 → 去噪不彻底
-- 偏大 → 字符粘连（**建议 8–12**）
+- Too small → incomplete denoising
+- Too large → characters stick together (**8–12 recommended**)
 
 ---
 
-## 技术细节
+## Technical Details
 
-### 车牌定位
+### Plate localization
 
-1. Canny 边缘检测
-2. `findContours` + 最小外接矩形
-3. 筛选条件：
-   - 宽高比 **1.5 – 3**
-   - 面积 **> 30000 px²**
-4. 凸包验证四边形
+1. Canny edge detection
+2. `findContours` + minimum bounding rectangle
+3. Filters:
+   - Aspect ratio **1.5 – 3**
+   - Area **> 30000 px²**
+4. Convex-hull quadrilateral validation
 
-### 透视矫正
+### Perspective correction
 
-- 自动判长边方向（水平 / 垂直）
+- Automatically detects long-edge orientation (horizontal / vertical)
 - `cv2.getPerspectiveTransform`
-- 输出固定 **1400 × 900**
+- Fixed **1400 × 900** output
 
-### OCR 配置
+### OCR configuration
 
 ```python
 PaddleOCR(
-    use_textline_orientation=True,  # 方向检测
-    lang='en'                       # 车牌字符用英数模型即可
+    use_textline_orientation=True,  # orientation detection
+    lang='en'                       # alphanumeric model suffices for plates
 )
 ```
 
 ---
 
-## 输出说明
+## Output
 
-`./output/` 下按前缀区分阶段：
+Files under `./output/` are prefixed by stage:
 
-| 前缀 | 含义 |
+| Prefix | Meaning |
 |---|---|
-| `denoise_` | 去噪 |
-| `gray_` | 灰度 |
-| `binarize_` | 二值 |
-| `morph_` | 形态学 |
-| `cut_` | 定位裁剪 |
-| `change_` | 透视矫正后 |
+| `denoise_` | Denoised |
+| `gray_` | Grayscale |
+| `binarize_` | Binarized |
+| `morph_` | Morphology |
+| `cut_` | Localized crop |
+| `change_` | After perspective correction |
 
 ---
 
-## 依赖环境
+## Dependencies
 
 ```txt
 opencv-python>=4.8
 numpy
-paddlepaddle          # CPU 版即可
+paddlepaddle          # CPU build is enough
 paddleocr>=2.7
-matplotlib            # 可选，可视化用
+matplotlib            # optional, for visualization
 ```
 
-> ⚠️ Paddle 系安装较慢，建议先装 `paddlepaddle` 再装 `paddleocr`，避免拉错版本。
+> ⚠️ Paddle packages install slowly; install `paddlepaddle` before `paddleocr` to avoid version mismatches.
 
 ---
 
-## 注意事项
+## Notes
 
-- 车牌占画面比例不要太小的图（< 100×30 区域识别率会掉）
-- 强光反光 / 严重倾斜 → 透视矫正仍会歪，建议拍的时候稍微正对
-- 雾天测试过可用，但**浓雾 + 运动模糊**叠加会翻车，属已知局限
+- Avoid images where the plate occupies a very small area (accuracy drops below a 100×30 region)
+- Strong glare / severe tilt can still break perspective correction; shoot as head-on as possible
+- Tested usable in foggy conditions, but **dense fog + motion blur** combined will fail — a known limitation
 
 ---
 
-## 示例结果
+## Sample Results
 
-系统在轻微雨雪雾干扰下仍可识别：
+The system recognizes plates under light rain / snow / fog interference:
 
-| 样本 | 识别结果 | 置信度 |
+| Sample | Result | Confidence |
 |---|---|---|
-| 图 1 | PV1611 | 1.00 |
-| 图 2 | DH1671 | 0.96 |
-| 图 3 | A37612 | 0.94 |
-| 图 4 | GZ7025 | 1.00 |
-| 图 5 | 740939 | 1.00 |
-| 图 6 | GV5063 | 1.00 |
+| Image 1 | PV1611 | 1.00 |
+| Image 2 | DH1671 | 0.96 |
+| Image 3 | A37612 | 0.94 |
+| Image 4 | GZ7025 | 1.00 |
+| Image 5 | 740939 | 1.00 |
+| Image 6 | GV5063 | 1.00 |
 
 <details>
-<summary>🖼️ 点击查看处理前后对比</summary>
+<summary>🖼️ Before / after comparison</summary>
 
-| 处理前 | 处理后（矫正 + OCR 区域） |
+| Before | After (corrected + OCR region) |
 |---|---|
 | !222.png | !111.png |
 
@@ -198,18 +179,16 @@ matplotlib            # 可选，可视化用
 
 ---
 
-## 后续改进
+## Future Improvements
 
-- [ ] **多车牌支持**：当前单 ROI，扩展 `locate_*` 返回 list
-- [ ] **OCR 后校验**：车牌号正则（如粤 A·xxxxx）过滤误识
-- [ ] **端侧部署**：Paddle Lite 迁到 Android / 树莓派
-- [ ] **YOLO 替换定位**：当前靠轮廓+宽高比，复杂背景容易漏，可换检测模型
-
----
-
-## 参考文献
-
-1. B 站．电动车车牌识别实战教程．https://bilibili.com
-2. 51CTO．OpenCV 车牌识别与透视变换矫正．https://51cto.com
+- [ ] **Multi-plate support**: currently a single ROI; extend `locate_*` to return a list
+- [ ] **Post-OCR validation**: plate-number regex (e.g. 粤A·xxxxx) to filter misreads
+- [ ] **Edge deployment**: port to Android / Raspberry Pi via Paddle Lite
+- [ ] **YOLO-based localization**: contour + aspect ratio misses plates in complex backgrounds; a detection model could replace it
 
 ---
+
+## References
+
+1. Bilibili. Electric scooter license plate recognition tutorial. https://bilibili.com
+2. 51CTO. OpenCV plate recognition and perspective correction. https://51cto.com
